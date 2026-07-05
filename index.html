@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Frame Splitter Tool</title>
+  <style>
+    body {
+      font-family: Arial;
+      background: #111;
+      color: #fff;
+      text-align: center;
+    }
+
+    input, button {
+      margin: 10px;
+      padding: 10px;
+    }
+
+    canvas {
+      display: none;
+    }
+
+    .frames {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    .frames img {
+      width: 150px;
+      margin: 5px;
+      border: 2px solid #444;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🎞 Frame Splitter Tool</h1>
+
+<input type="file" id="videoInput" accept="video/*">
+<button onclick="extractFrames()">Generate Frames</button>
+<button onclick="downloadZIP()">Download ZIP</button>
+
+<video id="video" style="display:none;"></video>
+<canvas id="canvas"></canvas>
+
+<div class="frames" id="frames"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script>
+let images = [];
+
+function extractFrames() {
+  const file = document.getElementById("videoInput").files[0];
+  const video = document.getElementById("video");
+
+  if (!file) {
+    alert("Upload a video first");
+    return;
+  }
+
+  video.src = URL.createObjectURL(file);
+
+  video.onloadedmetadata = function () {
+    let duration = video.duration;
+    let interval = duration / 10;
+
+    let canvas = document.getElementById("canvas");
+    let ctx = canvas.getContext("2d");
+
+    let count = 0;
+    images = [];
+
+    video.currentTime = 0;
+
+    video.addEventListener("seeked", captureFrame);
+
+    function captureFrame() {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      let img = canvas.toDataURL("image/png");
+      images.push(img);
+
+      let imgEl = document.createElement("img");
+      imgEl.src = img;
+      document.getElementById("frames").appendChild(imgEl);
+
+      count++;
+      if (count < 10) {
+        video.currentTime += interval;
+      } else {
+        video.removeEventListener("seeked", captureFrame);
+      }
+    }
+  };
+}
+
+function downloadZIP() {
+  if (images.length === 0) {
+    alert("Generate frames first!");
+    return;
+  }
+
+  let zip = new JSZip();
+
+  images.forEach((img, i) => {
+    let base64 = img.split(",")[1];
+    zip.file(`frame_${i+1}.png`, base64, {base64: true});
+  });
+
+  zip.generateAsync({type:"blob"}).then(function(content) {
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(content);
+    a.download = "frames.zip";
+    a.click();
+  });
+}
+</script>
+
+</body>
+</html>
